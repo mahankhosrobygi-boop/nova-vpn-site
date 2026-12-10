@@ -152,7 +152,7 @@ data-error-callback="onTurnstileError">
 <button class="btn" id="orderBtn" type="button" disabled>ثبت سفارش</button>
 
 <div class="notice">
-ثبت سفارش از طریق سرور انجام می‌شود. پرداخت آنلاین هنوز فعال نیست و وضعیت سفارش پس از ثبت، در انتظار پرداخت باقی می‌ماند.
+ثبت سفارش از طریق سرور انجام می‌شود. پرداخت آنلاین هنوز فعال نیست و وضعیت سفارش پس از ثبت، در انتظار پرداخت می‌ماند.
 </div>
 
 <div class="status" id="status" role="status" aria-live="polite"></div>
@@ -322,9 +322,11 @@ $("orderBtn").addEventListener("click", async function(){
   try{
     const response = await fetch(SUPABASE_FUNCTION, {
       method: "POST",
+      mode: "cors",
       headers: {
         "Content-Type": "application/json",
-        "apikey": SUPABASE_PUBLISHABLE_KEY
+        "apikey": SUPABASE_PUBLISHABLE_KEY,
+        "Authorization": "Bearer " + SUPABASE_PUBLISHABLE_KEY
       },
       body: JSON.stringify({
         customer_name: name,
@@ -339,11 +341,13 @@ $("orderBtn").addEventListener("click", async function(){
     try{
       result = await response.json();
     }catch{
-      throw new Error("پاسخ سرور قابل خواندن نیست.");
+      throw new Error("پاسخ سرور قابل خواندن نیست. کد HTTP: " + response.status);
     }
 
     if(!response.ok || !result.success){
-      throw new Error(result.message || "ثبت سفارش انجام نشد.");
+      throw new Error(
+        result.message || "ثبت سفارش انجام نشد. کد HTTP: " + response.status
+      );
     }
 
     const order = result.order;
@@ -364,10 +368,15 @@ $("orderBtn").addEventListener("click", async function(){
     }
 
   }catch(error){
-    showStatus(
-      error.message || "ارتباط با سرور برقرار نشد. دوباره تلاش کنید.",
-      false
-    );
+    console.error("NOVA order error:", error);
+
+    let message = error.message || "ارتباط با سرور برقرار نشد.";
+
+    if(error instanceof TypeError){
+      message = "ارتباط با سرور برقرار نشد. احتمالاً مشکل CORS، شبکه یا تنظیمات تابع وجود دارد.";
+    }
+
+    showStatus(message, false);
 
     window.novaTurnstileToken = "";
 
@@ -386,4 +395,5 @@ updateDisplay();
 })();
 </script>
 </body>
-</html>
+  </html>
+  
